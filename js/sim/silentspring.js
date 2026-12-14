@@ -101,3 +101,31 @@ export function judge(plan) {
 
 /** 논병아리 번식쌍 비율 (그림용): 지방 농도가 한계에 가까워질수록 줄어든다 */
 export const grebeAlive = (ppm) => Math.max(0.02, Math.min(1, 1 / (1 + (ppm / (GREBE_LIMIT * 3)) ** 1.6)));
+
+/* ---------- 5. 6년 타임랩스 (새 진행 방식의 연출용) ---------- */
+/** 살포 전 논병아리 번식쌍. 기록에 "1,000쌍이 넘었다"고 나오는 규모. */
+export const GREBE_PAIRS0 = 1000;
+/**
+ * 해마다 번식쌍이 어떻게 바뀌는지 (연출용 단순식).
+ * 그해 새 몸의 약 농도로 번식 성공률(grebeAlive)을 구하고, 다음 해 쌍 수 = 올해 × (0.55 + 0.47 × 성공률).
+ * 약이 거의 없으면 해마다 조금씩 늘다가 1,000쌍에서 멈추고, 번식이 거의 실패하면 해마다 절반 가까이 줄어든다.
+ * DDD를 해마다 뿌리면 6년 뒤 약 30쌍이 되도록 맞췄다(기록의 "수십 쌍" 규모).
+ */
+export function grebePairs(ys) {
+  let p = GREBE_PAIRS0;
+  return ys.map((y) => (p = Math.min(GREBE_PAIRS0, p * (0.55 + 0.47 * grebeAlive(y.grebe)))));
+}
+
+/** 6년 타임랩스에서 고를 수 있는 세 가지 방식. 빨리 사라지는 약일수록 여러 번 뿌려야 각다귀가 준다. */
+export const PLANS = {
+  ddd: { id: 'ddd', dose: 1, n: 1 },
+  mid: { id: 'mid', dose: 1, n: 2 },
+  fast: { id: 'fast', dose: 1.5, n: 4 },
+};
+
+/** 타임랩스 한 번 돌린 결과: 해마다 {year, gnat(0~1), pairs, grebePpm} */
+export function timelapse(id, years = YEARS) {
+  const ys = simulate(PLANS[id], years);
+  const pairs = grebePairs(ys);
+  return ys.map((y, i) => ({ year: y.year, gnat: y.gnat, pairs: Math.round(pairs[i]), grebePpm: y.grebe }));
+}

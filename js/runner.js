@@ -47,7 +47,7 @@ export class CaseRunner {
     this.qBtn = h('button', { class: 'tb-btn', onclick: () => this.toggleQuality(), title: '그래픽 품질' }, '화질 ' + (this.engine.quality === 'high' ? '높음' : '낮음'));
     this.top = h('div', { class: 'topbar' },
       h('button', { class: 'brand', onclick: () => this.exit() }, 'RE:', h('span', {}, 'SEARCH')),
-      this.stepsEl, this.nbBtn, this.qBtn);
+      this.stepsEl, this.def.notebook === false ? null : this.nbBtn, this.qBtn);   // 새 방식 사건(notebook:false)은 실험 노트를 쓰지 않는다
     this.headT = h('h2'); this.headS = h('p');
     this.collapseBtn = h('button', { class: 'collapse', 'aria-label': '패널 접기', onclick: () => { this.dock.classList.toggle('min'); this.collapseBtn.textContent = this.dock.classList.contains('min') ? '+' : '–'; } }, '–');
     this.body = h('div', { class: 'dock-body' });
@@ -112,6 +112,7 @@ export class CaseRunner {
     this.prevBtn.disabled = i === 0;
     const last = i === this.def.steps.length - 1;
     this.nextBtn.style.display = last ? 'none' : '';
+    this.nextBtn.textContent = s.next || '다음 단계';   // 단계마다 다음 버튼 문구를 바꿀 수 있다 (예: '호수로 가 보기')
     this.nextBtn.disabled = !(this.readyFlags[s.id] || i < this.maxReached);
     this.hint.textContent = this.readyFlags[s.id] || i < this.maxReached ? '' : s.gate || '';
     this._steps();
@@ -167,7 +168,7 @@ export class CaseRunner {
     this.qBtn.textContent = '화질 ' + (q === 'high' ? '높음' : '낮음');
   }
 
-  /** 최종 점수 집계 → 등급 */
+  /** 최종 점수 집계 → 등급. 사건 01·02(옛 방식)만 쓴다. 두 사건을 새 방식으로 바꾸면 지운다. */
   finish(extra = {}) {
     const sc = Object.values(this.scores);
     const wsum = sc.reduce((a, s) => a + s.weight, 0) || 1;

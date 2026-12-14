@@ -72,8 +72,8 @@ function wrap(ctx, text, maxW) {
 
 export async function saveCardImage(c) {
   const W = 900, PAD = 70, TW = W - PAD * 2;
-  const hand = '"Gowun Batang", "Noto Serif KR", serif';   // 카드 글꼴: css의 --paper-font와 같게
-  try { await document.fonts?.load?.('26px "Gowun Batang"'); await document.fonts?.load?.('700 26px "Gowun Batang"'); } catch { /* 글꼴이 없으면 기본 글꼴로 */ }
+  const hand = '"Gaegu", "Nanum Pen Script", "Jua", sans-serif';
+  try { await document.fonts?.load?.(`28px ${hand}`); await document.fonts?.load?.('700 28px "Gaegu"'); } catch { /* 글꼴이 없으면 기본 글꼴로 */ }
   const cv = document.createElement('canvas'), g = cv.getContext('2d');
   // 1) 먼저 높이를 잰다
   const blocks = [];
@@ -124,13 +124,13 @@ export function interestView(cards) {
   const count = {}; cards.forEach((c) => { const f = c.moment?.field; if (f) count[f] = (count[f] || 0) + 1; });
   const max = Math.max(1, ...Object.values(count));
   const total = Object.values(count).reduce((a, b) => a + b, 0);
-  const box = h('div', { class: 'interest' }, h('h4', {}, '카드에 쌓인 분야'), h('p', { class: 'sub' }, '카드마다 고른 "가장 흥미로웠던 순간"을 분야별로 모았어요.'));
+  const box = h('div', { class: 'interest' }, h('h4', {}, '지금까지는 이런 순간에 눈이 반짝였어요'));
   if (!total) { box.append(h('p', { class: 'sub' }, '카드에 "가장 흥미로웠던 순간"을 고르면 여기에 쌓여요.')); return box; }
   Object.entries(FIELDS).forEach(([k, f]) => box.append(h('div', { class: 'ibar' },
     h('span', {}, f.label),
     h('i', {}, h('em', { style: { width: ((count[k] || 0) / max) * 100 + '%', background: f.color } })),
     h('small', {}, count[k] ? `${count[k]}번` : ''))));
-  if (total < 3) box.append(h('p', { class: 'small-note' }, '사건을 더 끝낼수록 분야별 차이가 분명해져요.'));
+  box.append(h('p', { class: 'small-note' }, total < 3 ? '카드가 몇 장 더 쌓이면 무늬가 더 또렷해져요. 판정이 아니라, 그냥 지금까지의 발자국이에요.' : '판정이 아니라, 그냥 지금까지의 발자국이에요. 다른 분야 사건도 열어 보면 무늬가 바뀔 수 있어요.'));
   return box;
 }
 
@@ -156,45 +156,4 @@ export function openDrawer({ onClose } = {}) {
   paint();
   document.body.appendChild(back);
   return { close };
-}
-
-/**
- * "내 연구기록 카드" 칸 묶음: 한 줄 소감, 더 궁금한 것, 가장 흥미로웠던 순간, 미리보기, 버튼.
- * 이 칸이 화면에 나오는 순간 카드가 서랍에 저장되고, 칸을 고칠 때마다 다시 저장된다.
- * run.card에 입력값을 담고, makeCard()가 카드 전체를 만든다. (사건 01부터 이 조각을 쓴다)
- */
-export function cardEditor({ run, makeCard, moments, examples = {}, onSave, exit, restart }) {
-  run.card ||= {};
-  const preview = h('div', { class: 'card-preview' });
-  const repaint = () => { const c = makeCard(); store.putCard(c); onSave?.(c); preview.innerHTML = ''; preview.append(cardEl(c)); };
-  const inp = (key, label) => {
-    const i = h('input', { type: 'text', class: 'line-input', maxlength: 90, placeholder: examples[key] || '', value: run.card[key] || '', 'aria-label': label });
-    i.addEventListener('input', () => { run.card[key] = i.value; repaint(); });
-    return h('label', { class: 'field-line' }, h('span', {}, label), i);
-  };
-  const list = h('div', { class: 'pick-list moments' });
-  const paintMoments = () => {
-    list.innerHTML = '';
-    moments.forEach((m) => list.appendChild(h('button', {
-      type: 'button', class: 'pick sm' + (run.card.moment === m.id ? ' on' : ''), 'aria-pressed': run.card.moment === m.id, style: { '--f': FIELDS[m.field].color },
-      onclick: () => { run.card.moment = m.id; paintMoments(); repaint(); },
-    }, m.label, h('span', { class: 'ftag' }, FIELDS[m.field].label))));
-  };
-  paintMoments();
-  const box = h('div', { class: 'stack' },
-    h('h3', { class: 'sec' }, '내 연구기록 카드'),
-    h('p', { class: 'small-note' }, '카드는 벌써 "내 서랍"에 들어갔어요. 아래 칸을 채우면 바로 고쳐져요.'),
-    inp('feeling', '한 줄 소감'),
-    inp('wonder', '더 궁금한 것'),
-    h('div', { class: 'field-line' }, h('span', {}, '가장 흥미로웠던 순간'), list),
-    preview,
-    h('div', { class: 'row' },
-      h('button', { class: 'btn', onclick: () => copyCard(makeCard()) }, '글 복사'),
-      h('button', { class: 'btn', onclick: () => saveCardImage(makeCard()) }, '이미지로 저장'),
-      h('button', { class: 'btn', onclick: () => openDrawer() }, '내 서랍 보기')),
-    h('div', { class: 'row end-row' },
-      h('button', { class: 'btn primary', onclick: exit }, '사건 목록으로'),
-      h('button', { class: 'btn ghost', onclick: restart }, '처음부터 다시 해 보기')));
-  repaint();
-  return box;
 }

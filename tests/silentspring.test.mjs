@@ -10,4 +10,12 @@ t('시작 계획(DDD 1배 1회)은 실패', !S.judge({ id: 'ddd', dose: 1, n: 1 
 t('추천 계획(C 1.5배 4회)은 통과', S.judge({ id: 'fast', dose: 1.5, n: 4 }).checks.every((c) => c.ok));
 t('약제 B 1배 2회는 통과', S.judge({ id: 'mid', dose: 1, n: 2 }).checks.every((c) => c.ok));
 t('반감기 계산', Math.abs(S.remain(10, 10) - 0.5) < 1e-9);
+// 새 진행 방식의 6년 타임랩스
+const tl = (id) => S.timelapse(id);
+t('타임랩스: DDD를 해마다 뿌리면 6년 뒤 번식쌍이 100쌍 아래', tl('ddd').at(-1).pairs < 100);
+t('타임랩스: DDD 결과가 기록의 "수십 쌍" 규모(10~60쌍)', tl('ddd').at(-1).pairs >= 10 && tl('ddd').at(-1).pairs <= 60);
+t('타임랩스: DDD는 해마다 줄어든다(갑자기 0이 되지 않는다)', tl('ddd').every((y, i, a) => i === 0 || (y.pairs < a[i - 1].pairs && y.pairs > 0)));
+t('타임랩스: 약제 C는 새가 그대로', tl('fast').every((y) => y.pairs >= 990));
+t('타임랩스: 약제 C도 각다귀를 절반 아래로 줄인다', tl('fast').every((y) => y.gnat < 0.5));
+t('타임랩스: 약제 B는 새가 대부분 버틴다', tl('mid').at(-1).pairs >= 900);
 console.log(`${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

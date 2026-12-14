@@ -1,4 +1,5 @@
-// 사건 03 — 클리어 호수 (절차적 3D). 새벽 호수, 살포선, 논병아리, 물속 플랑크톤과 물고기.
+// 사건 03 — 클리어 호수 (절차적 3D). 새벽 호수, 살포선, 논병아리, 물속 플랑크톤과 물고기, 각다귀 떼.
+// 새 진행 방식에서 추가: 눌러 보는 단서 3곳(api.onClue), 각다귀 떼(api.setGnats).
 import * as THREE from 'three';
 import { skyGradient, softDot } from './textures.js';
 
@@ -136,6 +137,13 @@ export function createLakeScene(engine) {
   /* 논병아리 */
   const NG = 14, grebes = Array.from({ length: NG }, (_, i) => { const g = makeDuck(300 + i); g.position.y = 0.05; scene.add(g); return g; });
 
+  /* 각다귀 떼: 호숫가 위에 떠 있는 작은 점들. setGnats(0~1)로 수를 줄인다 */
+  const NGN = 420, GN_C = V(-6.5, 1.1, -3.5), gp = new Float32Array(NGN * 3), gseed = [], grr = rnd(41);
+  for (let i = 0; i < NGN; i++) gseed.push([grr() * 6.283, 0.6 + grr() * 3.2, grr() * 1.6, 0.4 + grr() * 0.9, grr() * 6.283]);
+  const gnG = new THREE.BufferGeometry(); gnG.setAttribute('position', new THREE.BufferAttribute(gp, 3));
+  const gnMat = new THREE.PointsMaterial({ size: 0.13, color: 0x3a3a34, transparent: true, opacity: 0.75, depthWrite: false });
+  const gnats = new THREE.Points(gnG, gnMat); gnats.frustumCulled = false; scene.add(gnats);
+
   /* 살포선 + 분무 */
   const boat = makeBoat(); scene.add(boat);
   const NS = 260, sp = new Float32Array(NS * 3), sv = new Float32Array(NS * 3), sl = new Float32Array(NS);
@@ -144,20 +152,46 @@ export function createLakeScene(engine) {
   const spray = new THREE.Points(sg, sprayMat); spray.frustumCulled = false; scene.add(spray);
   const sr = rnd(77);
 
-  const S = { spray: 0, sprayT: 0, boatA: 0.6, grebe: 1, grebeT: 1, hl: -1, tt: 0 };
+  const S = { spray: 0, sprayT: 0, boatA: 0.6, grebe: 1, grebeT: 1, hl: -1, tt: 0, gnat: 1, gnatT: 1 };
+
+  /* 단서: 눌러 볼 수 있는 세 곳 (호수와 각다귀 떼, 살포선, 논병아리). 3D 물체를 눌러도 되고, 떠 있는 이름표를 눌러도 된다 */
+  const anchor = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
+  const CLUES = {
+    lake: { name: '호수와 각다귀 떼', at: anchor(scene, GN_C.x, GN_C.y + 1.6, GN_C.z) },
+    boat: { name: '살포선', at: anchor(boat, 0, 1.6, 0) },
+    grebe: { name: '논병아리', at: anchor(grebes[0], 0, 0.95, 0) },
+  };
+  const found = new Set();
+  const pickables = [];
+  const pickAs = (obj, id) => { obj.userData.pick = { onClick: () => api.onClue?.(id) }; pickables.push(obj); };
+  pickAs(boat, 'boat'); grebes.forEach((g) => pickAs(g, 'grebe')); pickAs(water, 'lake');
+  const paintClue = (id) => {
+    const c = CLUES[id]; if (!c.rec) return;
+    c.rec.el.classList.toggle('found', found.has(id));
+    c.rec.el.innerHTML = found.has(id) ? `<b>✓</b>${c.name}` : '<b>?</b>눌러 보기';
+  };
   const k = (a, b, s, dt) => a + (b - a) * (1 - Math.exp(-s * dt));
   const api = {
     setSpray(on) { S.sprayT = on ? 1 : 0; },
     setGrebes(f) { S.grebeT = Math.min(Math.max(f, 0), 1); },
     /** 먹이사슬 강조: 0 물, 1 플랑크톤, 2 작은 물고기, 3 큰 물고기, 4 논병아리, -1 없음 */
     highlight(i) { S.hl = i; },
-    reset() { S.hl = -1; S.sprayT = 0; S.grebeT = 1; },
+    /** 각다귀 떼의 양: 1 처음 그대로, 0 거의 없음 */
+    setGnats(f) { S.gnatT = Math.min(Math.max(f, 0), 1); },
+    /** 단서를 눌렀을 때 부를 함수 (사건 쪽에서 넣는다) */
+    onClue: null,
+    setClueFound(id, on = true) { if (on) found.add(id); else found.delete(id); paintClue(id); },
+    showClues(on) { Object.values(CLUES).forEach((c) => { if (c.rec) c.rec.visible = on; }); },
+    reset() { S.hl = -1; S.sprayT = 0; S.grebeT = 1; S.gnatT = 1; found.clear(); Object.keys(CLUES).forEach(paintClue); },
   };
 
   const tmp = new THREE.Vector3();
   const update = (dt, t) => {
     S.tt = t;
-    S.spray = k(S.spray, S.sprayT, 3, dt); S.grebe = k(S.grebe, S.grebeT, 1.5, dt);
+    S.spray = k(S.spray, S.sprayT, 3, dt); S.grebe = k(S.grebe, S.grebeT, 1.5, dt); S.gnat = k(S.gnat, S.gnatT, 2, dt);
+    // 각다귀 떼: 제자리에서 천천히 맴돈다
+    gseed.forEach(([a, r, y, sp, ph], i) => { const an = a + t * sp; gp[i * 3] = GN_C.x + Math.cos(an) * r; gp[i * 3 + 1] = GN_C.y + y + Math.sin(t * 2 + ph) * 0.15; gp[i * 3 + 2] = GN_C.z + Math.sin(an) * r * 0.7; });
+    gnG.attributes.position.needsUpdate = true; gnG.setDrawRange(0, Math.round(NGN * S.gnat));
     nm.offset.x = t * 0.004; nm.offset.y = t * 0.003;
     // 보트: 호수를 느리게 돈다
     S.boatA += dt * (0.05 + 0.06 * S.spray);
@@ -198,12 +232,18 @@ export function createLakeScene(engine) {
 
   const addLabels = () => {
     const L = (h, x, y, z) => engine.addLabel(h, V(x, y, z));
-    L('<b>살포선</b> 약제를 호수에 뿌린다', 8.5, 1.6, 0); L('<b>논병아리</b> 물고기를 먹고 산다', -5.5, 0.9, 2.5);
-    L('<b>플랑크톤</b> 물속의 작은 생물', 3, -0.5, 6); L('<b>큰 물고기</b>', -2, -1.2, -2);
+    L('<b>플랑크톤</b> 물속의 아주 작은 생물', 3, -0.5, 6); L('<b>큰 물고기</b>', -2, -1.2, -2);
+    Object.entries(CLUES).forEach(([id, c]) => {
+      c.rec = engine.addLabel('', c.at, 'clue');
+      c.rec.el.setAttribute('role', 'button'); c.rec.el.tabIndex = 0;
+      c.rec.el.addEventListener('click', () => api.onClue?.(id));
+      c.rec.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.onClue?.(id); } });
+      paintClue(id);
+    });
   };
 
   return {
-    scene, camera, api, update,
+    scene, camera, api, update, pickables,
     bloom: 0.15, bloomThreshold: 0.95, exposure: 1.15, vignette: 0.1, warm: 0.1,
     limits: { minDist: 1.5, maxDist: 42, minPolar: 0.35, maxPolar: 1.52, pan: true },
     views: {

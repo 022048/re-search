@@ -3,6 +3,7 @@ import { Engine } from './engine.js';
 import { CaseRunner } from './runner.js';
 import { h } from './ui.js';
 import { store } from './store.js';
+import { openDrawer } from './drawer.js';
 import { createArchiveScene } from './scenes/archive.js';
 
 const stage = document.getElementById('stage');
@@ -34,26 +35,34 @@ async function boot() {
     runner = null;
     delete document.body.dataset.case;
     document.body.classList.remove('title-photo');
-    ui.innerHTML = '';
     engine.setScene(createArchiveScene(engine, cases));
+    paintTitle();
+  }
+
+  /** 첫 화면의 글과 카드만 다시 그린다 (3D 장면은 그대로). 서랍을 닫은 뒤 카드 수를 고칠 때도 쓴다. */
+  function paintTitle() {
+    ui.innerHTML = '';
+    const cards = store.cards();
     const items = cases.map((c) => {
-      const rec = store.case(c.id);
+      const n = cards.filter((k) => k.caseId === c.id).length;   // 점수 대신 이 사건의 연구기록 카드 수를 보여 준다
       return h('button', { class: 'case-item', style: { '--c': c.accent }, onclick: () => start(c) },
         h('span', { class: 'no' }, `사건 ${c.no} · ${c.year}`),
         h('span', { class: 'nm' }, c.title),
         h('span', { class: 'bl' }, c.blurb),
         h('span', { class: 'meta' }, ...c.tags.map((t) => h('span', { class: 'chip' + (t.on ? ' on' : '') }, t.label))),
-        rec.done ? h('span', { class: 'rank-line' }, `완료 · 최고 ${rec.best}점 · ${rec.rank}`) : null);
+        n ? h('span', { class: 'rank-line' }, `연구기록 카드 ${n}장`) : null);
     });
     ui.appendChild(h('div', { class: 'title-screen' },
       h('div', { class: 'wordmark' },
         duckSvg(),
         h('h1', {}, 'RE:SEARCH'),
-        h('p', {}, '지난 과학과 공학의 사건 속으로 들어갑니다. 직접 실험하고 계산해서 원인을 짚어 보고, 내 결론을 실제 역사와 맞춰 봅니다.')),
+        h('p', {}, '실패했던 실험과 아이디어의 현장으로 가 봐요. 먼저 내 생각을 적고, 직접 실험해 보고, 실제로 무슨 일이 있었는지 맞대어 봐요. 사건 하나에 10분이면 충분해요.')),
       h('div', { class: 'case-list' },
         h('h2', {}, '어떤 사건부터 볼까요?'),
         ...items,
-        h('p', { class: 'title-foot' }, '화면을 끌어 시점을 돌릴 수 있습니다. 기록은 이 브라우저에만 저장됩니다.'))));
+        h('button', { class: 'drawer-btn', onclick: () => openDrawer({ onClose: paintTitle }) },
+          h('b', {}, '내 서랍'), h('span', {}, cards.length ? `연구기록 카드 ${cards.length}장 · 내가 끌리는 분야 보기` : '사건을 끝내면 연구기록 카드가 여기 쌓여요')),
+        h('p', { class: 'title-foot' }, '기록은 이 브라우저에만 저장돼요.'))));
     tryPhoto();
   }
 

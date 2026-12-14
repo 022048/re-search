@@ -18,3 +18,21 @@ export function duckSvg() {
 </svg>`;
   return s;
 }
+
+/**
+ * 오리 연구원의 한마디: 작은 오리 + 말풍선.
+ * text는 문자열이나 DOM 요소. mood: '' | 'wow'(놀람) | 'think'(생각) — 말풍선 색만 살짝 바뀐다.
+ */
+export function duckSay(text, mood = '') {
+  const d = duckSvg();
+  d.classList.add('mini');
+  d.removeAttribute('role'); d.setAttribute('aria-hidden', 'true');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  if (typeof text === 'string') bubble.textContent = text; else bubble.appendChild(text);
+  const wrap = document.createElement('div');
+  wrap.className = 'duck-say' + (mood ? ' ' + mood : '');
+  wrap.setAttribute('role', 'note');
+  wrap.append(d, bubble);
+  return wrap;
+}
